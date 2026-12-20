@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Quiz Stack</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- START SCREEN -->
+    <section id="screen-start" class="screen active">
+      <h1 id="title">Quiz Stack</h1>
+      <p class="tagline">Answer right to place your blocks. Fill a row or column to clear it.</p>
+      <div class="stats-row">
+        <div class="pill">🪙 <span id="start-coins">0</span></div>
+        <div class="pill">🏆 <span id="start-best">0</span></div>
+        <div class="pill">🔥 <span id="start-streak">0</span> day streak</div>
+      </div>
+      <h3>Choose a category</h3>
+      <div id="category-list" class="category-list"></div>
+      <p class="small"><a href="admin.html">Manage questions →</a></p>
+    </section>
+
+    <!-- GAME SCREEN -->
+    <section id="screen-game" class="screen">
+      <header class="hud">
+        <div class="hud-item"><span class="label">Level</span><span id="hud-level">1</span></div>
+        <div class="hud-item grow">
+          <span class="label">Score <span id="hud-score">0</span> / <span id="hud-target">0</span></span>
+          <div class="progress"><div id="hud-progress"></div></div>
+        </div>
+        <div class="hud-item"><span class="label">Lives</span><span id="hud-lives"></span></div>
+        <div class="hud-item"><span class="label">Coins</span><span id="hud-coins">0</span></div>
+      </header>
+      <div id="board" class="board"></div>
+      <p id="hint-text" class="hint-text">Tap a block below to answer a question.</p>
+      <div id="tray" class="tray"></div>
+      <div class="game-actions">
+        <button id="btn-buy-life" class="btn small">❤️ Buy life (<span id="cost-life"></span>🪙)</button>
+        <button id="btn-quit" class="btn small ghost">Quit</button>
+      </div>
+    </section>
+
+    <!-- GAME OVER -->
+    <section id="screen-over" class="screen">
+      <h1>Game over</h1>
+      <p id="over-reason" class="tagline"></p>
+      <div class="final">
+        <div><span class="label">Score</span><strong id="over-score">0</strong></div>
+        <div><span class="label">Level</span><strong id="over-level">1</strong></div>
+        <div><span class="label">Correct</span><strong id="over-correct">0</strong></div>
+      </div>
+      <p id="over-best" class="small"></p>
+      <button id="btn-again" class="btn">Play again</button>
+      <button id="btn-home" class="btn ghost">Home</button>
+    </section>
+  </div>
+
+  <!-- QUESTION MODAL -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <span id="q-category" class="badge"></span>
+        <span id="q-timer" class="timer"></span>
+      </div>
+      <div class="timer-bar"><div id="q-timer-bar"></div></div>
+      <h2 id="q-text"></h2>
+      <div id="q-answers" class="answers"></div>
+      <div class="hints">
+        <button id="btn-5050" class="btn small">50/50 (<span id="cost-5050"></span>🪙)</button>
+        <button id="btn-skip" class="btn small">Skip (<span id="cost-skip"></span>🪙)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="data/questions.js"></script>
+  <script src="data/pieces.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

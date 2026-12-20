@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Manage Questions</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    body { user-select: text; }
+    #admin { max-width: 860px; margin: 0 auto; padding: 16px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; align-items: center; }
+    .status { color: var(--muted); font-size: .9rem; }
+    .cat { background: var(--panel); border-radius: 12px; padding: 12px; margin-bottom: 14px; border-left: 6px solid; }
+    .cat-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .cat-head input[type=text] { flex: 1; font-size: 1.1rem; font-weight: 700; }
+    input, textarea { background: var(--panel-2); color: var(--text); border: 1px solid #475569; border-radius: 8px; padding: 8px; font: inherit; }
+    input[type=color] { padding: 0; width: 40px; height: 36px; }
+    .q { background: #0f172a; border-radius: 10px; padding: 10px; margin-top: 10px; }
+    .q-row { display: flex; gap: 8px; align-items: center; }
+    .q-row input[type=text] { flex: 1; }
+    .ans { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .ans label { display: flex; gap: 6px; align-items: center; }
+    .ans input[type=text] { flex: 1; min-width: 0; }
+    .x { background: transparent; border: none; color: var(--bad); cursor: pointer; font-size: 1.1rem; }
+    textarea#io { width: 100%; height: 220px; font-family: ui-monospace, monospace; font-size: .8rem; }
+    details { margin-top: 20px; }
+    summary { cursor: pointer; font-weight: 700; }
+    @media (max-width: 600px) { .ans { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+<div id="admin">
+  <h1 style="text-align:left">Manage Questions</h1>
+  <p class="status">Changes save in this browser automatically. To make them permanent for everyone,
+    click <b>Download questions.js</b> and replace <code>data/questions.js</code> with it.</p>
+  <div class="bar">
+    <button class="btn small" id="add-cat">+ Category</button>
+    <button class="btn small" id="download">⬇ Download questions.js</button>
+    <button class="btn small ghost" id="reset">Reset to file version</button>
+    <a class="btn small ghost" href="index.html" style="text-decoration:none">▶ Play</a>
+    <span class="status" id="status"></span>
+  </div>
+  <div id="cats"></div>
+
+  <details>
+    <summary>Bulk import / export (JSON)</summary>
+    <p class="status">Paste a JSON list of categories (same shape as questions.js) and click Import.
+      Simple CSV also works: <code>category,question,answer1,answer2,answer3,answer4,correctNumber(1-4)</code></p>
+    <textarea id="io"></textarea>
+    <div class="bar">
+      <button class="btn small" id="export">Show current as JSON</button>
+      <button class="btn small" id="import">Import (replace all)</button>
+      <button class="btn small ghost" id="import-add">Import (add to existing)</button>
+    </div>
+  </details>
+</div>
+
+<script src="data/questions.js"></script>
+<script src="js/storage.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let bank = JSON.parse(JSON.stringify(Store.getQuestionBank()));
+  const palette = ["#22c55e", "#3b82f6", "#f59e0b", "#ef4444", "#a855f7", "#ec4899", "#14b8a6", "#f97316"];
+
+  function save(msg = "Saved ✓") {
+    Store.set("customQuestions", bank);
+    $("status").textContent = msg;
+    clearTimeout(save.t); save.t = setTimeout(() => ($("status").textContent = ""), 1500);
+  }
+  const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+  function render() {
+    const root = $("cats"); root.innerHTML = "";
+    bank.forEach((cat, ci) => {
+      const el = document.createElement("div");
+      el.className = "cat"; el.style.borderLeftColor = cat.color;
+      el.innerHTML = `
+        <div class="cat-head">
+          <input type="color" value="${esc(cat.color)}" data-f="color">
+          <input type="text" value="${esc(cat.category)}" data-f="category" placeholder="Category name">
+          <span class="status">${cat.questions.length} questions</span>
+          <button class="btn small" data-act="addq">+ Question</button>
+          <button class="x" data-act="delcat" title="Delete category">🗑</button>
+        </div>
+        <div class="qs"></div>`;
+      el.querySelector('[data-f=color]').oninput = (e) => { cat.color = e.target.value; el.style.borderLeftColor = cat.color; save(); };
+      el.querySelector('[data-f=category]').oninput = (e) => { cat.category = e.target.value; save(); };
+      el.querySelector('[data-act=addq]').onclick = () => { cat.questions.push({ q: "", answers: ["", "", "", ""], correct: 0 }); save(); render(); };
+      el.querySelector('[data-act=delcat]').onclick = () => {
+        if (confirm(`Delete category "${cat.category}" and all its questions?`)) { bank.splice(ci, 1); save("Deleted"); render(); }
+      };
+      const qs = el.querySelector(".qs");
+      cat.questions.forEach((q, qi) => {
+        const qe = document.createElement("div"); qe.className = "q";
+        qe.innerHTML = `
+          <div class="q-row">
+            <input type="text" value="${esc(q.q)}" placeholder="Question text" data-f="q">
+            <button class="x" title="Delete question">✕</button>
+          </div>
+          <div class="ans">${q.answers.map((a, ai) => `
+            <label><input type="radio" name="c${ci}_${qi}" ${q.correct === ai ? "checked" : ""} data-ai="${ai}" title="Mark as correct">
+            <input type="text" value="${esc(a)}" placeholder="Answer ${ai + 1}" data-a="${ai}"></label>`).join("")}
+          </div>`;
+        qe.querySelector('[data-f=q]').oninput = (e) => { q.q = e.target.value; save(); };
+        qe.querySelectorAll('[data-a]').forEach((inp) => (inp.oninput = (e) => { q.answers[+inp.dataset.a] = e.target.value; save(); }));
+        qe.querySelectorAll('[data-ai]').forEach((r) => (r.onchange = () => { q.correct = +r.dataset.ai; save(); }));
+        qe.querySelector(".x").onclick = () => { cat.questions.splice(qi, 1); save("Deleted"); render(); };
+        qs.appendChild(qe);
+      });
+      root.appendChild(el);
+    });
+  }
+
+  function toFile() {
+    const lines = ["// QUESTIONS — exported from admin.html", "// Each question: q (text), answers (list), correct (index, 0 = first).", "window.QUESTION_BANK = ["];
+    bank.forEach((c) => {
+      lines.push("  {", `    category: ${JSON.stringify(c.category)},`, `    color: ${JSON.stringify(c.color)},`, "    questions: [");
+      c.questions.filter((q) => q.q.trim()).forEach((q) =>
+        lines.push(`      { q: ${JSON.stringify(q.q)}, answers: ${JSON.stringify(q.answers.filter((a) => a !== ""))}, correct: ${q.correct} },`));
+      lines.push("    ],", "  },");
+    });
+    lines.push("];", "");
+    return lines.join("\n");
+  }
+
+  function splitCsv(line) {
+    const cells = []; let cur = "", quoted = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quoted) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') quoted = false;
+        else cur += ch;
+      } else if (ch === '"') quoted = true;
+      else if (ch === ",") { cells.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    cells.push(cur.trim());
+    return cells;
+  }
+
+  function parseImport(text) {
+    text = text.trim();
+    if (text.startsWith("[")) return JSON.parse(text);
+    // CSV: category,question,a1,a2,a3,a4,correct(1-based)
+    const out = {};
+    text.split(/\r?\n/).filter((l) => l.trim()).forEach((line) => {
+      const cells = splitCsv(line);
+      if (cells.length < 5 || /^question$/i.test(cells[1])) return; // skip header / bad rows
+      const [category, q, ...rest] = cells;
+      const correct = parseInt(rest.pop(), 10) - 1;
+      const answers = rest.filter(Boolean);
+      if (!out[category]) out[category] = { category, color: palette[Object.keys(out).length % palette.length], questions: [] };
+      out[category].questions.push({ q, answers, correct: isNaN(correct) ? 0 : correct });
+    });
+    return Object.values(out);
+  }
+
+  function doImport(replace) {
+    try {
+      const data = parseImport($("io").value);
+      if (!Array.isArray(data) || !data.length) throw new Error("Nothing to import");
+      if (replace) bank = data;
+      else data.forEach((c) => {
+        const existing = bank.find((b) => b.category.toLowerCase() === c.category.toLowerCase());
+        existing ? existing.questions.push(...c.questions) : bank.push(c);
+      });
+      save("Imported ✓"); render();
+    } catch (e) { alert("Could not import: " + e.message); }
+  }
+
+  $("add-cat").onclick = () => { bank.push({ category: "New category", color: palette[bank.length % palette.length], questions: [] }); save(); render(); };
+  $("download").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([toFile()], { type: "text/javascript" }));
+    a.download = "questions.js"; a.click();
+  };
+  $("reset").onclick = () => {
+    if (confirm("Discard browser edits and reload data/questions.js?")) { Store.remove("customQuestions"); bank = JSON.parse(JSON.stringify(window.QUESTION_BANK)); render(); }
+  };
+  $("export").onclick = () => ($("io").value = JSON.stringify(bank, null, 2));
+  $("import").onclick = () => doImport(true);
+  $("import-add").onclick = () => doImport(false);
+  render();
+})();
+</script>
+</body>
+</html>
